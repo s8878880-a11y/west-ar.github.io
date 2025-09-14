@@ -1,0 +1,644 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AR Операционная система</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: 'Arial', sans-serif;
+            background: #000;
+            color: white;
+            overflow: hidden;
+            height: 100vh;
+            width: 100vw;
+        }
+        
+        .container {
+            position: relative;
+            width: 100vw;
+            height: 100vh;
+        }
+        
+        #video {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100vw;
+            height: 100vh;
+            object-fit: cover;
+        }
+        
+        #canvas {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100vw;
+            height: 100vh;
+            z-index: 10;
+        }
+        
+        .controls {
+            position: absolute;
+            top: 20px;
+            left: 20px;
+            z-index: 1000;
+            background: rgba(0, 0, 0, 0.8);
+            padding: 15px;
+            border-radius: 15px;
+            border: 1px solid #00ff88;
+        }
+        
+        button {
+            padding: 12px 20px;
+            font-size: 16px;
+            background: linear-gradient(45deg, #00ff88, #00ccff);
+            color: #000;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            margin: 5px;
+            font-weight: bold;
+            transition: all 0.3s ease;
+        }
+        
+        button:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(0, 255, 136, 0.4);
+        }
+        
+        button:disabled {
+            background: #666;
+            cursor: not-allowed;
+            transform: none;
+        }
+        
+        .status {
+            margin: 10px 0;
+            padding: 10px;
+            background: rgba(0, 255, 136, 0.2);
+            border-radius: 8px;
+            font-size: 14px;
+            border: 1px solid #00ff88;
+        }
+
+        /* AR Меню на руке */
+        .hand-menu {
+            position: absolute;
+            background: rgba(0, 0, 0, 0.95);
+            border: 2px solid #00ff88;
+            border-radius: 20px;
+            padding: 20px;
+            backdrop-filter: blur(15px);
+            box-shadow: 0 20px 40px rgba(0, 0, 0, 0.6);
+            transform-origin: center;
+            transition: all 0.3s ease;
+            z-index: 500;
+            min-width: 250px;
+        }
+        
+        .hand-menu.hidden {
+            opacity: 0;
+            transform: scale(0.8);
+            pointer-events: none;
+        }
+        
+        .hand-menu-header {
+            text-align: center;
+            margin-bottom: 15px;
+            font-size: 18px;
+            color: #00ff88;
+            font-weight: bold;
+        }
+        
+        .hand-menu-buttons {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 12px;
+        }
+        
+        .hand-menu-btn {
+            padding: 12px;
+            background: linear-gradient(45deg, #00ff88, #00ccff);
+            border: none;
+            border-radius: 8px;
+            color: #000;
+            cursor: pointer;
+            font-size: 14px;
+            font-weight: bold;
+            transition: all 0.3s ease;
+        }
+        
+        .hand-menu-btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(0, 255, 136, 0.4);
+        }
+
+        /* Нижнее AR меню */
+        #floorMenu {
+            position: fixed;
+            bottom: -100px;
+            left: 50%;
+            transform: translateX(-50%) rotateX(60deg);
+            background: rgba(0, 0, 0, 0.9);
+            border: 2px solid #ff6b6b;
+            border-radius: 20px;
+            padding: 25px;
+            backdrop-filter: blur(20px);
+            transition: all 0.5s ease;
+            z-index: 400;
+            perspective: 1000px;
+            min-width: 300px;
+        }
+        
+        #floorMenu.visible {
+            bottom: 50px;
+            transform: translateX(-50%) rotateX(0deg);
+        }
+        
+        .floor-menu-header {
+            text-align: center;
+            margin-bottom: 20px;
+            font-size: 22px;
+            color: #ff6b6b;
+            font-weight: bold;
+        }
+        
+        .floor-menu-buttons {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 15px;
+        }
+        
+        .floor-menu-btn {
+            padding: 15px;
+            background: linear-gradient(45deg, #ff6b6b, #ff8e8e);
+            border: none;
+            border-radius: 12px;
+            color: white;
+            cursor: pointer;
+            font-size: 14px;
+            font-weight: bold;
+            transition: all 0.3s ease;
+        }
+        
+        .floor-menu-btn:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 8px 20px rgba(255, 107, 107, 0.4);
+        }
+
+        /* AR Приложения */
+        .ar-app {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            width: 400px;
+            height: 300px;
+            background: rgba(0, 0, 0, 0.95);
+            border: 3px solid #00ccff;
+            border-radius: 20px;
+            padding: 20px;
+            backdrop-filter: blur(20px);
+            transform: translate(-50%, -50%) scale(0);
+            transition: all 0.5s ease;
+            z-index: 600;
+            box-shadow: 0 25px 50px rgba(0, 0, 0, 0.7);
+        }
+        
+        .ar-app.visible {
+            transform: translate(-50%, -50%) scale(1);
+        }
+        
+        .app-header {
+            text-align: center;
+            margin-bottom: 20px;
+            font-size: 24px;
+            color: #00ccff;
+            font-weight: bold;
+        }
+        
+        .app-content {
+            height: calc(100% - 60px);
+            overflow-y: auto;
+            color: white;
+        }
+        
+        .app-close {
+            position: absolute;
+            top: 10px;
+            right: 15px;
+            background: #ff6b6b;
+            border: none;
+            border-radius: 50%;
+            width: 30px;
+            height: 30px;
+            color: white;
+            cursor: pointer;
+            font-weight: bold;
+        }
+
+        /* Сообщение о повороте */
+        .turn-message {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background: rgba(255, 0, 0, 0.9);
+            padding: 20px 40px;
+            border-radius: 15px;
+            font-size: 24px;
+            font-weight: bold;
+            color: white;
+            z-index: 700;
+            text-align: center;
+            display: none;
+        }
+        
+        .turn-message.visible {
+            display: block;
+            animation: pulseWarning 2s infinite;
+        }
+        
+        @keyframes pulseWarning {
+            0% { opacity: 0.7; transform: translate(-50%, -50%) scale(1); }
+            50% { opacity: 1; transform: translate(-50%, -50%) scale(1.05); }
+            100% { opacity: 0.7; transform: translate(-50%, -50%) scale(1); }
+        }
+
+        .debug-info {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            background: rgba(0, 0, 0, 0.7);
+            padding: 10px;
+            border-radius: 10px;
+            font-size: 12px;
+            z-index: 1000;
+            color: #00ff88;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <video id="video" autoplay playsinline></video>
+        <canvas id="canvas"></canvas>
+        
+        <div class="controls">
+            <button id="startBtn">🚀 Запустить AR</button>
+            <button id="stopBtn" disabled>⏹️ Остановить</button>
+            <div class="status" id="status">Готов к работе</div>
+        </div>
+
+        <!-- Меню на руке -->
+        <div class="hand-menu hidden" id="handMenu">
+            <div class="hand-menu-header">Руковое меню</div>
+            <div class="hand-menu-buttons">
+                <button class="hand-menu-btn" onclick="openApp('browser')">🌐 Браузер</button>
+                <button class="hand-menu-btn" onclick="openApp('camera')">📷 Камера</button>
+                <button class="hand-menu-btn" onclick="openApp('settings')">⚙️ Настройки</button>
+                <button class="hand-menu-btn" onclick="openApp('gallery')">🖼️ Галерея</button>
+            </div>
+        </div>
+
+        <!-- Нижнее меню -->
+        <div id="floorMenu">
+            <div class="floor-menu-header">Главное меню</div>
+            <div class="floor-menu-buttons">
+                <button class="floor-menu-btn" onclick="launchApp('music')">🎵 Музыка</button>
+                <button class="floor-menu-btn" onclick="launchApp('maps')">🗺️ Карты</button>
+                <button class="floor-menu-btn" onclick="launchApp('messages')">💬 Сообщения</button>
+                <button class="floor-menu-btn" onclick="launchApp('weather')">☀️ Погода</button>
+                <button class="floor-menu-btn" onclick="launchApp('games')">🎮 Игры</button>
+                <button class="floor-menu-btn" onclick="switchCamera()">📸 Сменить камеру</button>
+            </div>
+        </div>
+
+        <!-- AR Приложения -->
+        <div class="ar-app" id="browserApp">
+            <div class="app-header">🌐 AR Браузер</div>
+            <div class="app-content">
+                <p>Добро пожаловать в AR браузер!</p>
+                <p>Используйте жесты для навигации:</p>
+                <ul>
+                    <li>Щипок - клик</li>
+                    <li>Движение руки - прокрутка</li>
+                    <li>Два пальца - масштаб</li>
+                </ul>
+            </div>
+            <button class="app-close" onclick="closeApp()">×</button>
+        </div>
+
+        <div class="ar-app" id="cameraApp">
+            <div class="app-header">📷 AR Камера</div>
+            <div class="app-content">
+                <p>Режим AR камеры</p>
+                <p>Сделайте фото жестом руки!</p>
+            </div>
+            <button class="app-close" onclick="closeApp()">×</button>
+        </div>
+
+        <!-- Сообщение о повороте -->
+        <div class="turn-message" id="turnMessage">
+            Повернитесь назад, чтобы увидеть приложение
+        </div>
+
+        <div class="debug-info" id="debugInfo"></div>
+    </div>
+
+    <!-- MediaPipe CDN -->
+    <script src="https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils/camera_utils.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@mediapipe/control_utils/control_utils.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@mediapipe/drawing_utils/drawing_utils.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@mediapipe/hands/hands.js"></script>
+
+    <script>
+        // Элементы DOM
+        const video = document.getElementById('video');
+        const canvas = document.getElementById('canvas');
+        const ctx = canvas.getContext('2d');
+        const startBtn = document.getElementById('startBtn');
+        const stopBtn = document.getElementById('stopBtn');
+        const status = document.getElementById('status');
+        const handMenu = document.getElementById('handMenu');
+        const floorMenu = document.getElementById('floorMenu');
+        const turnMessage = document.getElementById('turnMessage');
+        const debugInfo = document.getElementById('debugInfo');
+
+        let camera = null;
+        let hands = null;
+        let currentFacingMode = 'user';
+        let isHandMenuVisible = false;
+        let currentApp = null;
+        let lastHandPosition = { x: 0, y: 0 };
+        let cameraAngle = 0;
+
+        // Конфигурация MediaPipe Hands
+        const handsConfig = {
+            locateFile: (file) => {
+                return `https://cdn.jsdelivr.net/npm/@mediapipe/hands/${file}`;
+            }
+        };
+
+        // Инициализация MediaPipe Hands
+        function initHands() {
+            hands = new Hands(handsConfig);
+            hands.setOptions({
+                maxNumHands: 2,
+                modelComplexity: 1,
+                minDetectionConfidence: 0.8,
+                minTrackingConfidence: 0.8
+            });
+            
+            hands.onResults(onHandsResults);
+        }
+
+        // Проверка клика по руке
+        function isHandClick(landmarks1, landmarks2) {
+            if (!landmarks1 || !landmarks2) return false;
+            
+            const indexTip1 = landmarks1[8]; // Кончик указательного пальца первой руки
+            const palm1 = landmarks1[0];     // Запястье первой руки
+            
+            const indexTip2 = landmarks2[8]; // Кончик указательного пальца второй руки
+            const palm2 = landmarks2[0];     // Запястье второй руки
+            
+            // Проверяем, находится ли кончик пальца одной руки near другой руки
+            const distance = Math.sqrt(
+                Math.pow(indexTip1.x - palm2.x, 2) + 
+                Math.pow(indexTip1.y - palm2.y, 2)
+            ) * canvas.width;
+            
+            return distance < 50;
+        }
+
+        // Обновление позиции меню на руке
+        function updateHandMenuPosition(landmarks, handedness) {
+            if (!landmarks) return;
+            
+            const wrist = landmarks[0]; // Запястье
+            const middleBase = landmarks[9]; // Основание среднего пальца
+            
+            // Вычисляем угол наклона руки
+            const angle = Math.atan2(
+                middleBase.y - wrist.y,
+                middleBase.x - wrist.x
+            ) * 180 / Math.PI;
+            
+            // Позиция меню (рядом с запястьем)
+            const menuX = wrist.x * canvas.width + 100 * Math.cos(angle * Math.PI / 180);
+            const menuY = wrist.y * canvas.height + 100 * Math.sin(angle * Math.PI / 180);
+            
+            handMenu.style.left = menuX + 'px';
+            handMenu.style.top = menuY + 'px';
+            handMenu.style.transform = `rotate(${angle}deg)`;
+            
+            lastHandPosition = { x: menuX, y: menuY };
+        }
+
+        // Обновление нижнего меню в зависимости от угла камеры
+        function updateFloorMenu() {
+            // Симуляция определения угла камеры (в реальном проекте используем датчики)
+            cameraAngle += 0.01;
+            const lookDown = Math.abs(Math.sin(cameraAngle)) > 0.7;
+            
+            if (lookDown) {
+                floorMenu.classList.add('visible');
+                turnMessage.classList.remove('visible');
+            } else {
+                floorMenu.classList.remove('visible');
+                
+                // Показываем сообщение, если пользователь отвернулся от приложения
+                if (currentApp && Math.abs(Math.cos(cameraAngle)) < 0.3) {
+                    turnMessage.classList.add('visible');
+                } else {
+                    turnMessage.classList.remove('visible');
+                }
+            }
+            
+            debugInfo.textContent = `Угол: ${Math.round(cameraAngle * 180 / Math.PI)}°`;
+        }
+
+        // Обработка результатов распознавания
+        function onHandsResults(results) {
+            ctx.save();
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            ctx.drawImage(results.image, 0, 0, canvas.width, canvas.height);
+            
+            let leftHandLandmarks = null;
+            let rightHandLandmarks = null;
+            
+            if (results.multiHandLandmarks && results.multiHandedness) {
+                for (let i = 0; i < results.multiHandLandmarks.length; i++) {
+                    const landmarks = results.multiHandLandmarks[i];
+                    const handedness = results.multiHandedness[i];
+                    
+                    // Определяем какая это рука
+                    if (handedness.label === 'Left') {
+                        leftHandLandmarks = landmarks;
+                    } else {
+                        rightHandLandmarks = landmarks;
+                    }
+                    
+                    // Рисуем скелет руки
+                    drawConnectors(ctx, landmarks, HAND_CONNECTIONS, {
+                        color: handedness.label === 'Left' ? '#00FF88' : '#FF6B6B',
+                        lineWidth: 4
+                    });
+                    
+                    drawLandmarks(ctx, landmarks, {
+                        color: handedness.label === 'Left' ? '#00FF88' : '#FF6B6B',
+                        lineWidth: 2,
+                        radius: 4
+                    });
+                }
+                
+                // Обновляем меню на активной руке
+                if (leftHandLandmarks) {
+                    updateHandMenuPosition(leftHandLandmarks, 'Left');
+                    handMenu.classList.remove('hidden');
+                    isHandMenuVisible = true;
+                } else if (rightHandLandmarks) {
+                    updateHandMenuPosition(rightHandLandmarks, 'Right');
+                    handMenu.classList.remove('hidden');
+                    isHandMenuVisible = true;
+                } else {
+                    handMenu.classList.add('hidden');
+                    isHandMenuVisible = false;
+                }
+                
+                // Проверяем клик между руками
+                if (leftHandLandmarks && rightHandLandmarks) {
+                    if (isHandClick(leftHandLandmarks, rightHandLandmarks)) {
+                        toggleHandMenu();
+                    }
+                }
+            } else {
+                handMenu.classList.add('hidden');
+                isHandMenuVisible = false;
+            }
+            
+            updateFloorMenu();
+            ctx.restore();
+        }
+
+        // Переключение меню на руке
+        function toggleHandMenu() {
+            handMenu.classList.toggle('hidden');
+            isHandMenuVisible = !handMenu.classList.contains('hidden');
+        }
+
+        // Открытие приложения из ручного меню
+        function openApp(appType) {
+            closeApp();
+            currentApp = appType;
+            document.getElementById(appType + 'App').classList.add('visible');
+        }
+
+        // Закрытие приложения
+        function closeApp() {
+            if (currentApp) {
+                document.getElementById(currentApp + 'App').classList.remove('visible');
+                currentApp = null;
+            }
+        }
+
+        // Запуск приложения из нижнего меню
+        function launchApp(app) {
+            status.textContent = `Запуск: ${app}`;
+            console.log(`Запущено приложение: ${app}`);
+        }
+
+        // Переключение камеры
+        function switchCamera() {
+            currentFacingMode = currentFacingMode === 'user' ? 'environment' : 'user';
+            stopCamera();
+            startCamera();
+        }
+
+        // Запуск камеры
+        async function startCamera() {
+            try {
+                status.textContent = 'Инициализация AR...';
+                
+                const stream = await navigator.mediaDevices.getUserMedia({
+                    video: {
+                        width: { ideal: 1280 },
+                        height: { ideal: 720 },
+                        facingMode: currentFacingMode
+                    }
+                });
+                
+                video.srcObject = stream;
+                
+                video.addEventListener('loadedmetadata', () => {
+                    canvas.width = video.videoWidth;
+                    canvas.height = video.videoHeight;
+                });
+                
+                camera = new Camera(video, {
+                    onFrame: async () => {
+                        if (hands) {
+                            await hands.send({image: video});
+                        }
+                    },
+                    width: video.videoWidth,
+                    height: video.videoHeight
+                });
+                
+                camera.start();
+                
+                startBtn.disabled = true;
+                stopBtn.disabled = false;
+                status.textContent = 'AR система активна. Используйте руки для взаимодействия';
+                
+            } catch (error) {
+                console.error('Ошибка:', error);
+                status.textContent = 'Ошибка: ' + error.message;
+            }
+        }
+
+        // Остановка камеры
+        function stopCamera() {
+            if (camera) camera.stop();
+            if (video.srcObject) {
+                video.srcObject.getTracks().forEach(track => track.stop());
+                video.srcObject = null;
+            }
+            
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            startBtn.disabled = false;
+            stopBtn.disabled = true;
+            status.textContent = 'AR система остановлена';
+            handMenu.classList.add('hidden');
+            floorMenu.classList.remove('visible');
+            closeApp();
+        }
+
+        // Инициализация
+        window.addEventListener('load', () => {
+            initHands();
+            canvas.width = window.innerWidth;
+            canvas.height = window.innerHeight;
+            
+            // Симуляция движения камеры
+            setInterval(updateFloorMenu, 100);
+        });
+
+        // Обработчики событий
+        startBtn.addEventListener('click', startCamera);
+        stopBtn.addEventListener('click', stopCamera);
+
+        // Адаптация к изменению размера
+        window.addEventListener('resize', () => {
+            canvas.width = window.innerWidth;
+            canvas.height = window.innerHeight;
+        });
+    </script>
+</body>
+</html>
